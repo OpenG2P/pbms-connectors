@@ -166,7 +166,10 @@ def test_dci_url_without_params_uses_register_defaults():
         "spdci-extensions-dci:PersonwithDisability",
     )
     assert conn.connector == "dci"
-    assert conn.search_url == "http://disability-registry-partner-api/dci/registry/sync/search"
+    assert (
+        conn.search_url
+        == "http://disability-registry-partner-api/dci/registry/sync/search"
+    )
     assert conn.partner_api_timeout == 30
     assert conn.partner_api_ssl_verify is True
     assert conn.reg_type == "PersonWithDisability"

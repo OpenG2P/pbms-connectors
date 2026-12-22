@@ -29,7 +29,9 @@ ADAPTERS = (
 sys.path.insert(0, str(ADAPTERS))
 
 from openg2p_bg_task_registry_adapters import dci, partner_crypto_helper  # noqa: E402
-from openg2p_bg_task_registry_adapters.connection import RegistryConnection  # noqa: E402
+from openg2p_bg_task_registry_adapters.connection import (  # noqa: E402
+    RegistryConnection,
+)
 
 
 class _AdapterSettings(CommonSettings):
@@ -56,7 +58,9 @@ def _keypair():
         .not_valid_after(datetime.datetime.utcnow() + datetime.timedelta(days=1))
         .sign(key, hashes.SHA256())
     )
-    kid = base64.urlsafe_b64encode(cert.fingerprint(hashes.SHA256())).decode().rstrip("=")
+    kid = (
+        base64.urlsafe_b64encode(cert.fingerprint(hashes.SHA256())).decode().rstrip("=")
+    )
     pem = cert.public_bytes(serialization.Encoding.PEM).decode()
     return key, cert, kid, pem
 
@@ -68,7 +72,9 @@ def _write_p12(path, key, cert, password="openg2p"):
             key=key,
             cert=cert,
             cas=None,
-            encryption_algorithm=serialization.BestAvailableEncryption(password.encode()),
+            encryption_algorithm=serialization.BestAvailableEncryption(
+                password.encode()
+            ),
         )
     )
 
@@ -100,7 +106,15 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         body = json.dumps(
-            {"keys": [{"kid": self.registry_kid, "algorithm": "RS256", "public_key": self.registry_pem}]}
+            {
+                "keys": [
+                    {
+                        "kid": self.registry_kid,
+                        "algorithm": "RS256",
+                        "public_key": self.registry_pem,
+                    }
+                ]
+            }
         ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -132,12 +146,18 @@ class _Handler(BaseHTTPRequestHandler):
             ],
         }
         if self.response_signature == "valid":
-            signature = _sign({"header": header, "message": message}, self.registry_key, self.registry_kid)
+            signature = _sign(
+                {"header": header, "message": message},
+                self.registry_key,
+                self.registry_kid,
+            )
         elif self.response_signature == "disabled":
             signature = "signature_validation_disabled"
         else:
             signature = ""
-        body = json.dumps({"signature": signature, "header": header, "message": message}).encode()
+        body = json.dumps(
+            {"signature": signature, "header": header, "message": message}
+        ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -169,7 +189,9 @@ def _configure(monkeypatch, tmp_path, server, response_signature="valid"):
     monkeypatch.setenv("CRYPTO_SIGNING_KEY_PATH", str(key_path))
     monkeypatch.setenv("CRYPTO_SIGNING_KEY_PASSWORD", "openg2p")
     monkeypatch.setenv("CRYPTO_ALLOWED_ALGORITHMS", "EdDSA,ES256,RS256")
-    monkeypatch.setenv("PARTNER_MGMT_API_URL", f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.setenv(
+        "PARTNER_MGMT_API_URL", f"http://127.0.0.1:{server.server_address[1]}"
+    )
     settings = _settings()
     settings.partner_id = "PBMS"
     settings.crypto_backend = "partner-mgmt"
@@ -207,7 +229,9 @@ def _connection(server):
     )
 
 
-def test_dci_search_signs_request_and_verifies_response(partner_server, tmp_path, monkeypatch):
+def test_dci_search_signs_request_and_verifies_response(
+    partner_server, tmp_path, monkeypatch
+):
     pbms_cert, pbms_kid = _configure(monkeypatch, tmp_path, partner_server)
     records, total = dci.search(_connection(partner_server), {"id": "FR-0001"})
     assert total == 1
@@ -219,7 +243,9 @@ def test_dci_search_signs_request_and_verifies_response(partner_server, tmp_path
     assert request["signature"]
     protected, detached, signature = request["signature"].split(".")
     assert detached == ""
-    header = orjson.loads(base64.urlsafe_b64decode(protected + "=" * (-len(protected) % 4)))
+    header = orjson.loads(
+        base64.urlsafe_b64decode(protected + "=" * (-len(protected) % 4))
+    )
     assert header["kid"] == pbms_kid
     payload = {"header": request["header"], "message": request["message"]}
     verifiable = (
@@ -236,13 +262,17 @@ def test_dci_search_rejects_unsigned_response(partner_server, tmp_path, monkeypa
         dci.search(_connection(partner_server), {"id": "FR-0001"})
 
 
-def test_dci_search_rejects_disabled_signature_marker(partner_server, tmp_path, monkeypatch):
+def test_dci_search_rejects_disabled_signature_marker(
+    partner_server, tmp_path, monkeypatch
+):
     _configure(monkeypatch, tmp_path, partner_server, response_signature="disabled")
     with pytest.raises(dci.DciError, match="signature"):
         dci.search(_connection(partner_server), {"id": "FR-0001"})
 
 
-def test_dci_search_fails_closed_without_signing_key(partner_server, tmp_path, monkeypatch):
+def test_dci_search_fails_closed_without_signing_key(
+    partner_server, tmp_path, monkeypatch
+):
     _configure(monkeypatch, tmp_path, partner_server)
     _settings().crypto_signing_key_path = ""
     _reset_crypto()

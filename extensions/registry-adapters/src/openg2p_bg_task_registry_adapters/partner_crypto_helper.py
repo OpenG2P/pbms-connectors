@@ -66,7 +66,9 @@ class PartnerCryptoHelper(BaseService):
         from openg2p_fastapi_common.crypto import CryptoFactory
 
         config = _registered_config()
-        backend = getattr(config, "crypto_backend", None) if config is not None else None
+        backend = (
+            getattr(config, "crypto_backend", None) if config is not None else None
+        )
         self.crypto_helper = CryptoFactory.build(backend=backend)
 
     def generate_signature(self, header, message) -> str:
@@ -132,9 +134,7 @@ class PartnerCryptoHelper(BaseService):
                 )
             )
         except Exception as exc:
-            raise PartnerCryptoError(
-                f"DCI response signature rejected: {exc}"
-            ) from exc
+            raise PartnerCryptoError(f"DCI response signature rejected: {exc}") from exc
         if not signature_valid:
             raise PartnerCryptoError(
                 f"DCI response signature did not verify for {partner_reference}"
