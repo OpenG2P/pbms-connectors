@@ -22,8 +22,12 @@
 # An empty connection string leaves the register unconfigured.
 # A new register needs an entry here, two env lines in registryAdapterEnv and a
 # block in questions.own.yaml (checked by test/test_register_config.py).
+#
+# DCI searches send receiver_id and accept a response only when sender_id
+# matches. Partner Management stores that registry key as PARTNER_<receiver id>.
 
 global:
+  dciReceiverId: REGISTRY
   registers:
     farmer:
       connector: db
@@ -36,6 +40,7 @@ global:
       connectionString: 'postgresql://registry_user:CHANGE_ME@{{ .Values.global.postgresqlHost }}:5432/registry'
 
 registryAdapterEnv: &registryAdapterEnv
+  PBMS_DCI_RECEIVER_ID: '{{ .Values.global.dciReceiverId }}'
   REGISTRY_ADAPTERS_FARMER_CONNECTOR: '{{ .Values.global.registers.farmer.connector }}'
   REGISTRY_ADAPTERS_FARMER_CONNECTION_STRING: '{{ tpl .Values.global.registers.farmer.connectionString $ }}'
   REGISTRY_ADAPTERS_HOUSEHOLD_CONNECTOR: '{{ .Values.global.registers.household.connector }}'

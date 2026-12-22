@@ -100,6 +100,14 @@ def test_env(values, register):
         assert names <= set(env), f"pbms.{consumer}.envVars misses {names - set(env)}"
 
 
+def test_dci_receiver_id_is_on_adapter_consumers(values, questions):
+    assert values["global"]["dciReceiverId"] == "REGISTRY"
+    assert "global.dciReceiverId" in questions
+    for consumer in ENV_CONSUMERS:
+        env = values["pbms"][consumer]["envVars"]
+        assert env["PBMS_DCI_RECEIVER_ID"] == "{{ .Values.global.dciReceiverId }}"
+
+
 @pytest.mark.parametrize("register", _registers())
 def test_questions_block(questions, register):
     wanted = {

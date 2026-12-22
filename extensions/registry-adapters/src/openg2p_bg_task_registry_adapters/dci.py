@@ -9,6 +9,12 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .connection import RegistryConnection
+from .partner_crypto_helper import (
+    PartnerCryptoError,
+    dci_receiver_id,
+    get_partner_crypto_helper,
+    partner_id,
+)
 
 
 class DciError(RuntimeError):
@@ -28,6 +34,15 @@ def search(
         page,
         page_size,
     )
+    try:
+        body["signature"] = get_partner_crypto_helper().generate_signature(
+            body["header"], body["message"]
+        )
+    except PartnerCryptoError as exc:
+        raise DciError(f"DCI search was not signed: {exc}") from exc
+    if not body["signature"]:
+        raise DciError("DCI search was not signed")
+
     request = Request(
         connection.search_url,
         data=json.dumps(body).encode(),
@@ -49,6 +64,7 @@ def search(
         raise DciError(f"DCI search failed ({exc.code}): {detail}") from exc
     except URLError as exc:
         raise DciError(f"DCI search failed: {exc.reason}") from exc
+    _verify_response(payload)
     return _records(payload)
 
 
@@ -62,8 +78,8 @@ def _envelope(expression, reg_type, reg_record_type, page, page_size) -> dict:
             "message_id": uuid.uuid4().hex,
             "message_ts": now,
             "action": "search",
-            "sender_id": "pbms",
-            "receiver_id": "registry",
+            "sender_id": partner_id(),
+            "receiver_id": dci_receiver_id(),
             "total_count": 1,
         },
         "message": {
@@ -91,6 +107,25 @@ def _envelope(expression, reg_type, reg_record_type, page, page_size) -> dict:
             ],
         },
     }
+
+
+def _verify_response(payload: dict) -> None:
+    header = payload.get("header") or {}
+    message = payload.get("message") or {}
+    sender = header.get("sender_id")
+    expected = dci_receiver_id()
+    if sender != expected:
+        raise DciError(
+            f"DCI response sender_id {sender!r} does not match receiver_id {expected!r}"
+        )
+    try:
+        get_partner_crypto_helper().validate_signature(
+            payload.get("signature") or "",
+            header,
+            message,
+        )
+    except PartnerCryptoError as exc:
+        raise DciError(f"DCI response signature rejected: {exc}") from exc
 
 
 def _records(payload: dict) -> tuple[list[dict], int]:
