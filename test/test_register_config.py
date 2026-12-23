@@ -100,6 +100,14 @@ def test_env(values, register):
         assert names <= set(env), f"pbms.{consumer}.envVars misses {names - set(env)}"
 
 
+def test_dci_receiver_id_is_on_adapter_consumers(values, questions):
+    assert values["global"]["dciReceiverId"] == "REGISTRY"
+    assert "global.dciReceiverId" in questions
+    for consumer in ENV_CONSUMERS:
+        env = values["pbms"][consumer]["envVars"]
+        assert env["PBMS_DCI_RECEIVER_ID"] == "{{ .Values.global.dciReceiverId }}"
+
+
 @pytest.mark.parametrize("register", _registers())
 def test_questions_block(questions, register):
     wanted = {
@@ -158,7 +166,10 @@ def test_dci_url_without_params_uses_register_defaults():
         "spdci-extensions-dci:PersonwithDisability",
     )
     assert conn.connector == "dci"
-    assert conn.search_url == "http://disability-registry-partner-api/dci/registry/sync/search"
+    assert (
+        conn.search_url
+        == "http://disability-registry-partner-api/dci/registry/sync/search"
+    )
     assert conn.partner_api_timeout == 30
     assert conn.partner_api_ssl_verify is True
     assert conn.reg_type == "PersonWithDisability"

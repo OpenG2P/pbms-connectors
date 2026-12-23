@@ -9,6 +9,13 @@
 #   db:  postgresql://user:pass@host:5432/dbname (percent-encode the password)
 #   dci: full search URL, http(s)://host[:port]/dci/registry/sync/search?reg_type=..&reg_record_type=..&timeout=30&ssl_verify=true
 
+- variable: global.dciReceiverId
+  description: DCI receiver_id sent on registry search. The response sender_id must match this value, and Partner Management must hold the registry public key as PARTNER_<receiver id>.
+  type: string
+  default: REGISTRY
+  label: DCI Receiver ID
+  group: Registry
+
 # Farmer register
 - variable: global.registers.farmer.connector
   description: How PBMS reads the farmer register. db queries the registry database. dci POSTs a DCI search to the URL in the connection string.

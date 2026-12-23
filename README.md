@@ -28,6 +28,10 @@ Each register has a connector and a connection string, set in the chart under
 An empty connection string leaves the register unconfigured; only programs on
 that register fail.
 
+A DCI search sends `receiver_id` from `global.dciReceiverId` (default `REGISTRY`)
+and accepts the response only when `sender_id` matches. Partner Management must
+hold that registry public key as `PARTNER_<receiver id>`.
+
 ### Adding a register
 
 1. Add the value to `G2PRegistryType` in both
